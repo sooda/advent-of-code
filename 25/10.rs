@@ -397,9 +397,64 @@ fn gauss(buttons: &[u32], joltage_required: &[u32]) -> Vec<f32> {
     solvematrix(normalize(backsubst(rungauss(g))), matrix)
 }
 
+fn cool_joltage(buttons: &[u32], joltage_required: &[u32], mem: &mut HashMap<Vec<u32>, usize>) -> usize {
+    if joltage_required.iter().all(|&j| j == 0) {
+        0
+    } else if let Some(&v) = mem.get(joltage_required) {
+        v
+    } else {
+        // build a desired parity pattern like in part a: each odd set
+        let lsb_lights = joltage_required.iter()
+            .enumerate()
+            .map(|(i, &j)| ((j & 1) as u32) << i)
+            .sum::<u32>();
+        let mut minbut = 999999;
+        // try each possible combination and take the best
+        'outer: for attempt in 0u32..(1<<buttons.len()) {
+            // "attempt" button state bitmask, collect result of pushing
+            let pattern = buttons.iter()
+                .enumerate()
+                .filter(|(i, _)| (attempt & (1 << i)) != 0)
+                .fold(0, |acc, (_, b)| acc ^ b);
+            if pattern == lsb_lights {
+                // apply effect of pushes to joltages for recursion
+                let mut nextjolt = joltage_required.iter().copied().collect::<Vec<_>>();
+                for (i, btn) in buttons.iter()
+                    .enumerate()
+                    .filter(|(i, _)| (attempt & (1 << i)) != 0)
+                {
+                    let mut light_i = 0;
+                    let mut btn = *btn;
+                    while btn > 0 {
+                        if btn & 1 != 0 {
+                            if nextjolt[light_i] == 0 {
+                                // cannot reach, fail
+                                continue 'outer;
+                            }
+                            nextjolt[light_i] -= 1;
+                        }
+                        light_i += 1;
+                        btn >>= 1;
+                    }
+                }
+                // now they're all odd, next step is reachable by doing the best thing twice
+                for jt in &mut nextjolt { *jt /= 2; }
+                // find the best thing to do twice
+                let m = attempt.count_ones() as usize + 2 * cool_joltage(buttons, &nextjolt, mem);
+                minbut = minbut.min(m);
+            }
+        }
+        mem.insert(joltage_required.to_vec(), minbut);
+        minbut
+    }
+}
+
 fn fewest_button_presses_joltage(buttons: &[u32], joltage_required: &[u32]) -> usize {
     let x = gauss(buttons, joltage_required);
     let n = x.iter().sum::<f32>().round() as usize;
+    let m = cool_joltage(buttons, joltage_required, &mut HashMap::new());
+    println!("gaussed {n} cool_joltage {m}");
+    assert_eq!(n, m);
     println!("gaussed {n}");
     return n;
 }
