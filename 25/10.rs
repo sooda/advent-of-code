@@ -135,19 +135,6 @@ fn minimize(matrix: &Vec<Vec<f32>>, original: &Vec<Vec<f32>>, mut x: Vec<f32>, i
     }
 }
 
-// TODO: try shuffling columns in degenerate like this for less bforce
-//      1   0   0   0   0   0   0   0   0   0   0   0   8
-//      0   1  -0  -0  -0  -0  -0  -0  -0   1  -0  -0  17
-//      0   0   1   0   0   0   0   0   0   0   0   0   6
-//      0   0   0   1  -0  -0  -0  -0  -0  -0  -0  -1 -18
-//      0   0   0   0   1   0   0   0   0  -1   0   1   5
-//      0   0   0   0   0   1   0   0   0   1   0   0  26
-//      0   0   0   0   0   0   1  -0  -0  -0  -0   1  24
-//      0   0   0   0   0   0   0   1   0   0   0   0   5
-//      0   0   0   0   0   0   0   0   1   1   0   0  23
-//      0   0   0   0   0   0   0   0   0   0   1  -1 -18
-//                                          <--->
-
 fn solvematrix2(matrix: Vec<Vec<f32>>, original: Vec<Vec<f32>>) -> Vec<f32> {
     let rows = matrix.len();
     let cols = matrix[0].len();
@@ -172,6 +159,61 @@ fn solvematrix2(matrix: Vec<Vec<f32>>, original: Vec<Vec<f32>>) -> Vec<f32> {
         // rows: per-joltage equations
         // cols: per-button contributions
         println!("{extra_vars} extra");
+
+        // from this:
+        // post norm have:
+        //    1   0   0   1   0  -1   2
+        //    0   1   0   0   0   1   5
+        //    0   0   1   1   0  -1   1
+        //    0   0   0   0   1   1   3
+        // 3 extra
+        // to this: swap first missing with first having. no need to swap cells at the right? just
+        // x becomes different wrt original, need to swap original's cols as well. also may need to
+        // re-gauss this.
+        // post norm have:
+        //    1   0   0   0   1  -1   2
+        //    0   1   0   0   0   1   5
+        //    0   0   1   0   1  -1   1
+        //    0   0   0   1   0   1   3
+        // 2 extra
+        //
+        //--
+        //
+        // post norm have:
+        //    1   0   1   0   0   2
+        //    0   1  -1   0   0   5
+        //    0   0   0   1   0   5
+        //    0   0   0   0   1   0
+        //    0   0   0   0   0   0
+        // 3 extra
+        // into:
+        //    1   0   0   1   0   2
+        //    0   1   0  -1   0   5
+        //    0   0   1   0   0   5
+        //    0   0   0   0   1   0
+        //    0   0   0   0   0   0
+        // into:
+        //    1   0   0   0   1   2
+        //    0   1   0   0  -1   5
+        //    0   0   1   0   0   5
+        //    0   0   0   1   0   0
+        //    0   0   0   0   0   0
+
+        // in matlab we'd build a permutation matrix and mul both with it
+        let (matrix, original) = permute(matrix, original);
+
+        println!("REGAUSS");
+        printgauss(&matrix);
+        // might only need backsubst and normalize though
+        let matrix = normalize(backsubst(rungauss(matrix)));
+        println!("DONE");
+        let equations = matrix.iter().enumerate().filter(|&(i, r)| r[i].abs() > 0.0001).count(); // how many diagonals nonzero
+        // last line(s) of equations can be all zeros until unknowns
+        let extra_vars = variables - equations;
+        // rows: per-joltage equations
+        // cols: per-button contributions
+        println!("REDUCED {extra_vars} extra");
+
         // minimize L1(x) for A*x=b, A left of original, b last col of original
         // x is bounded by x_i >= 0, A(x_i) <= b. less than upper bound if none else does it
         // length of x is cols of A
@@ -282,6 +324,53 @@ fn rungauss(mut matrix: Vec<Vec<f32>>) -> Vec<Vec<f32>> {
     printgauss(&matrix);
     println!();
     matrix
+}
+
+// 0 1 2 3 4 5
+//   a     b
+fn swap_cols(matrix: &mut Vec<Vec<f32>>, a: usize, b: usize) {
+    for row in matrix {
+        let tmp = row[a];
+        row[a] = row[b];
+        row[b] = tmp;
+        //let (l, r) = row.split_at_mut(a.min(b));
+        //std::mem::swap(&mut l.last_mut().unwrap(), &mut r.first_mut().unwrap());
+    }
+}
+
+fn permute(mut matrix: Vec<Vec<f32>>, mut original: Vec<Vec<f32>>) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
+    println!("permute()");
+    printgauss(&matrix);
+    println!();
+    printgauss(&original);
+    let rows = matrix.len();
+    let cols = matrix[0].len() - 1; // cols of A only
+    let mut col = 0;
+    for row in 0..rows {
+        // just nonzero, not just biggest that may be rightmost?
+        /*
+        let best_col = (col..cols)
+            .rev() // max_by_key returns last so simplify a bit
+            .map(|x| (x, matrix[row][x]))
+            .max_by_key(|&(_, m)| (m.abs() * 100000.0) as i32)
+            .unwrap().0;
+            */
+        let best_col = (col..cols)
+            .find(|&x| matrix[row][x].abs() > 0.001);
+
+        if let Some(best_col) = best_col {
+            if best_col != col {
+                swap_cols(&mut matrix, col, best_col);
+                swap_cols(&mut original, col, best_col);
+            }
+            col += 1;
+            if col == cols {
+                println!("jazz2 music2 stops for narrow matrix??");
+                break;
+            }
+        }
+    }
+    (matrix, original)
 }
 
 fn gauss(buttons: &[u32], joltage_required: &[u32]) -> Vec<f32> {
