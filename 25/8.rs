@@ -62,9 +62,13 @@ fn stuff(boxes: &[Point], pairings: usize) -> (Vec<i64>, Vec<(i64, usize, usize)
     (lengths, pairs)
 }
 
-fn three_largest_mul(boxes: &[Point], pairings: usize) -> i64 {
+fn three_largest_mul(boxes: &[Point], pairings: usize) -> Option<i64> {
     let (lengths, pairs) = stuff(boxes, pairings);
-    -lengths[0] * lengths[1] * lengths[2]
+    if lengths.len() >= 3 {
+        Some(-lengths[0] * lengths[1] * lengths[2])
+    } else {
+        None
+    }
 }
 
 fn last_connection_xs(boxes: &[Point]) -> i64 {
@@ -100,6 +104,6 @@ fn main() {
     let boxes = io::stdin().lock().lines()
         .map(|line| parse(&line.unwrap()))
         .collect::<Vec<_>>();
-    println!("{:?}", three_largest_mul(&boxes, 10));
+    println!("{:?} {:?}", three_largest_mul(&boxes, 10), three_largest_mul(&boxes, 1000));
     println!("{:?}", last_connection_xs(&boxes));
 }
