@@ -1,5 +1,5 @@
 use std::io::{self, BufRead};
-use std::collections::{HashSet, HashMap};
+use std::collections::HashSet;
 
 type Point = (i64, i64, i64);
 
@@ -9,17 +9,57 @@ fn distance(a: Point, b: Point) -> i64 {
     d.0 * d.0 + d.1 * d.1 + d.2 * d.2
 }
 
-fn join(adjmap: &HashMap<usize, Vec<usize>>, visited: &mut HashSet<usize>, i: usize) {
-    if !visited.insert(i) {
-        return;
-    } else {
-        for &j in adjmap.get(&i).unwrap() {
-            join(adjmap, visited, j);
+#[derive(Debug)]
+struct DSEntry {
+    parent: usize,
+    size: usize,
+}
+
+struct DisjointSet(Vec<DSEntry>);
+
+impl DisjointSet {
+    fn new(n: usize) -> Self {
+        let v = (0..n).map(|i| DSEntry { parent: i, size: 1 }).collect();
+        DisjointSet(v)
+    }
+
+    fn find(&mut self, x: usize) -> usize {
+        if self.0[x].parent == x {
+            x
+        } else {
+            self.0[x].parent = self.find(self.0[x].parent);
+            self.0[x].parent
         }
+    }
+
+    fn union(&mut self, x: usize, y: usize) {
+        assert!(x != y);
+        assert_eq!(self.0[x].parent, x);
+        assert_eq!(self.0[y].parent, y);
+        let (big, small) = if self.0[x].size > self.0[y].size {
+            (x, y)
+        } else {
+            (y, x)
+        };
+        self.0[small].parent = big;
+        self.0[big].size += self.0[small].size;
     }
 }
 
-fn stuff(boxes: &[Point], pairings: usize) -> (Vec<i64>, Vec<(i64, usize, usize)>) {
+fn kruskal_mst(vertices: usize, edges: &[(usize, usize)]) -> (Vec<(usize, usize)>, DisjointSet) {
+    let mut forest = Vec::new();
+    let mut ds = DisjointSet::new(vertices);
+    for &(u, v) in edges {
+        let (uu, vv) = (ds.find(u), ds.find(v));
+        if uu != vv {
+            forest.push((u, v));
+            ds.union(uu, vv);
+        }
+    }
+    (forest, ds)
+}
+
+fn circuit_box_edges(boxes: &[Point], pairings: usize) -> Vec<(usize, usize)> {
     let mut pairs = boxes.iter()
         .enumerate()
         .flat_map(|(i, &bi)| {
@@ -30,67 +70,33 @@ fn stuff(boxes: &[Point], pairings: usize) -> (Vec<i64>, Vec<(i64, usize, usize)
         })
         .collect::<Vec<(i64, usize, usize)>>();
     pairs.sort_unstable();
-    let pairs = pairs;
-    let mut adjmap = HashMap::new();
-    for &(_di, i, j) in pairs.iter().take(pairings) {
-        adjmap.entry(i)
-            .and_modify(|neighs: &mut Vec<_>| neighs.push(j))
-            .or_insert(vec![j]);
-        adjmap.entry(j)
-            .and_modify(|neighs: &mut Vec<_>| neighs.push(i))
-            .or_insert(vec![i]);
-    }
-    // pad with zero to make the groups set decreasing with increasing pairings
-    for &(_di, i, j) in pairs.iter().skip(pairings) {
-        adjmap.entry(i)
-            .or_insert(vec![]);
-        adjmap.entry(j)
-            .or_insert(vec![]);
-    }
-    let mut groups = HashSet::new();
-    for (i, _js) in &adjmap {
-        let mut visits = HashSet::new();
-        join(&adjmap, &mut visits, *i);
-        let mut visits_v = visits.drain().collect::<Vec<_>>();
-        visits_v.sort_unstable();
-        groups.insert(visits_v);
-    }
-    let mut lengths = groups.drain()
-        .map(|g| -(g.len() as i64))
-        .collect::<Vec<_>>();
-    lengths.sort_unstable();
-    (lengths, pairs)
+    pairs.into_iter().take(pairings).map(|(_, i, j)| (i, j)).collect()
 }
 
 fn three_largest_mul(boxes: &[Point], pairings: usize) -> Option<i64> {
-    let (lengths, pairs) = stuff(boxes, pairings);
-    if lengths.len() >= 3 {
-        Some(-lengths[0] * lengths[1] * lengths[2])
+    let edges = circuit_box_edges(boxes, pairings);
+    let (_f, mut ds) = kruskal_mst(boxes.len(), &edges);
+    let mut trees = HashSet::new();
+    for i in 0..boxes.len() {
+        let root = ds.find(i);
+        trees.insert((ds.0[root].size, root));
+    }
+    let mut sizes = trees.into_iter()
+        .map(|(sz, _)| -(sz as i64))
+        .collect::<Vec<_>>();
+    sizes.sort_unstable();
+    if sizes.len() >= 3 {
+        Some(-sizes[0] * sizes[1] * sizes[2])
     } else {
         None
     }
 }
 
 fn last_connection_xs(boxes: &[Point]) -> i64 {
-    let mut lo = 2;
-    let mut hi = boxes.len() * boxes.len();
-    // binary search: under X too much groups, at or over X only one group
-    // YYYNNN
-    //   LH   at the edge, and lo = mid + 1 becomes the first N
-    let mut circuiting_pair = None;
-    while lo <= hi {
-        let mid = (lo + hi) / 2;
-        let (lengths, pairs) = stuff(boxes, mid);
-        circuiting_pair = pairs.get(mid).copied();
-        let not_yet = lengths.len() != 1;
-        if not_yet {
-            lo = mid + 1;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    let (_, a, b) = circuiting_pair.unwrap();
-    boxes[a].0 * boxes[b].0
+    let edges = circuit_box_edges(boxes, usize::MAX);
+    let (f, _) = kruskal_mst(boxes.len(), &edges);
+    let edge = f.last().unwrap();
+    boxes[edge.0].0 * boxes[edge.1].0
 }
 
 fn parse(line: &str) -> Point {
