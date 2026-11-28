@@ -11,14 +11,9 @@ fn find_max<'a>(bank: &'a [u8], remaining: usize, mem: &mut HashMap<(&'a [u8], u
     } else if let Some(&m) = mem.get(&(bank, remaining)) {
         Some(m)
     } else {
-        let use_digit = 10i64.pow(remaining as u32 - 1) * i64::from(bank[0]) + (1..bank.len())
-            .flat_map(|i| find_max(&bank[i..], remaining - 1, mem))
-            .max()
-            .unwrap_or(0);
-        let skip_digit = (1..bank.len())
-            .flat_map(|i| find_max(&bank[i..], remaining, mem))
-            .max()
-            .unwrap_or(0);
+        let use_digit = 10i64.pow(remaining as u32 - 1) * i64::from(bank[0]) +
+            find_max(&bank[1..], remaining - 1, mem).unwrap_or(0);
+        let skip_digit = find_max(&bank[1..], remaining, mem).unwrap_or(0);
         let m = use_digit.max(skip_digit);
         mem.insert((bank, remaining), m);
         Some(m)
