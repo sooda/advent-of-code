@@ -142,7 +142,7 @@ fn parse(file: &str) -> (Sketch, Map, Coord) {
         sketch.push(row);
     }
     let spos = spos.unwrap();
-    let mut neighs = map.iter().filter(|(&_, &v)| v.0 == spos || v.1 == spos);
+    let mut neighs = map.iter().filter(|&(&_, &v)| v.0 == spos || v.1 == spos);
     let a = *neighs.next().unwrap().0;
     let b = *neighs.next().unwrap().0;
     assert_eq!(neighs.next(), None);

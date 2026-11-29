@@ -1,5 +1,3 @@
-#![feature(array_windows)]
-
 use std::io::{self, BufRead};
 use std::collections::{HashMap, HashSet};
 

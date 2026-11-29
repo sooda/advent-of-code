@@ -5,7 +5,7 @@ THIS_YEAR := $(patsubst %,25/%,$(shell seq $(THIS_DAY)))
 YEARS := $(shell seq 16 24)
 DAYS := $(shell seq 1 25)
 
-OPTS := -g -O --edition=2021
+OPTS := -g -O --edition=2024
 
 # not that helpful during quick development,
 # but good to periodically check the entire repo

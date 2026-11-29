@@ -419,7 +419,7 @@ fn cool_joltage(buttons: &[u32], joltage_required: &[u32], mem: &mut HashMap<Vec
             if pattern == lsb_lights {
                 // apply effect of pushes to joltages for recursion
                 let mut nextjolt = joltage_required.iter().copied().collect::<Vec<_>>();
-                for (i, btn) in buttons.iter()
+                for (_i, btn) in buttons.iter()
                     .enumerate()
                     .filter(|(i, _)| (attempt & (1 << i)) != 0)
                 {

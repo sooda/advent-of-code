@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 type Nodes<'a> = HashSet<&'a str>;
 type Edges<'a> = HashMap<&'a str, Vec<&'a str>>;
 
-fn graphize(connections: &[(String, String)]) -> (Nodes, Edges) {
+fn graphize(connections: &[(String, String)]) -> (Nodes<'_>, Edges<'_>) {
     let mut nodes = HashSet::<&str>::new();
     let mut edges = HashMap::<&str, Vec<&str>>::new();
     for (a, b) in connections {

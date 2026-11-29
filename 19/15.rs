@@ -228,7 +228,7 @@ fn oxygen_quest(program: &[i64]) -> (usize, usize) {
     explore(&mut computer, &mut grid, 0, 0, LOCATION_OPEN);
 
     // then search the minimal distance to the goal using the full map
-    let oxy_coords = *grid.iter().find(|(_, &v)| v == LOCATION_OXYGEN).unwrap().0;
+    let oxy_coords = *grid.iter().find(|&(_, &v)| v == LOCATION_OXYGEN).unwrap().0;
     let oxy_distance = bfs(&grid, (0, 0), Some(oxy_coords))[&oxy_coords];
     // and how long does it take to bring life back?
     let flood_fill_minutes = *bfs(&grid, oxy_coords, None).values().max().unwrap();

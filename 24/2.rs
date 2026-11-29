@@ -3,7 +3,7 @@ use std::io::{self, BufRead};
 fn safe(report: &[i32]) -> bool {
     let mut pairs = report.iter()
         .zip(report.iter().skip(1))
-        .map(|(a, b)| (a - b));
+        .map(|(a, b)| a - b);
     let same_direction = pairs.clone()
         .map(|delta| delta.signum())
         .sum::<i32>().abs() == report.len() as i32 - 1;

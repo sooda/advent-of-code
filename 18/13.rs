@@ -182,7 +182,7 @@ fn main() {
         .lines().map(|x| x.unwrap().chars().collect::<Vec<_>>()).collect::<Vec<_>>();
     let mut carts = Vec::new();
     for (y, row) in map.iter_mut().enumerate() {
-        for (x, dir) in row.iter_mut().enumerate().filter(|(_, &mut b)| "<>v^".contains(b)) {
+        for (x, dir) in row.iter_mut().enumerate().filter(|&(_, &mut b)| "<>v^".contains(b)) {
             carts.push(Cart { x: x, y: y, dir: Dir::from(*dir), turn_count: 0 });
             // note: none of the carts seems to start at an intersection
             *dir = match *dir {

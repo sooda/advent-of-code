@@ -1,5 +1,3 @@
-#![feature(let_chains)]
-
 use std::io::{self, BufRead};
 use std::collections::{HashSet, HashMap, BinaryHeap};
 use std::cmp::Reverse;

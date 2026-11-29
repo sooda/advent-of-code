@@ -1,4 +1,4 @@
-#![feature(adt_const_params, let_chains, impl_trait_in_assoc_type)]
+#![feature(adt_const_params, impl_trait_in_assoc_type)]
 
 use std::io::{self, Read};
 use std::collections::HashMap;
@@ -84,8 +84,6 @@ trait Node {
 struct Circuit<N: Node>(PhantomData<N>);
 
 impl<N: Node> Circuit<N> {
-    fn new(_n: N) -> Self { Self(PhantomData) }
-
     fn verify_t<'a>(device: &'a Device) -> impl Iterator<Item=String> + 'a where N: 'a {
         device.gates.iter()
             .flat_map(|g| {
@@ -95,7 +93,7 @@ impl<N: Node> Circuit<N> {
             .filter_map(|wire| N::test(&wire, &wire, device))
     }
 
-    fn verify<'a>(&self, device: &'a Device) -> impl Iterator<Item=String> + 'a where N: 'a  {
+    fn verify<'a>(_n: N, device: &'a Device) -> impl Iterator<Item=String> + 'a where N: 'a {
         Self::verify_t(device)
     }
 }
@@ -233,7 +231,7 @@ fn z<const D: i32>() -> Z<D> {
 
 // Conveniently deduce N for Circuit at call site
 fn verify_circuit<'a, N: Node + 'a>(n: N, device: &'a Device) -> impl Iterator<Item=String> + 'a {
-    Circuit::new(n).verify(device)
+    Circuit::verify(n, device)
 }
 
 // The above is good enough to write:
@@ -292,7 +290,7 @@ impl<R: Node, const O: GateOp, N: Link<R>> BitOr<R> for Op<O, N> {
 struct Verify<'a>(&'a Device);
 
 // Verify(d) at the call site would also work but this abstracts implementation
-fn verify(d: &Device) -> Verify {
+fn verify(d: &Device) -> Verify<'_> {
     Verify(d)
 }
 

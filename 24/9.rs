@@ -1,5 +1,3 @@
-#![feature(let_chains)]
-
 use std::io::{self, BufRead};
 
 fn checksum(diskmap: &[usize]) -> usize {

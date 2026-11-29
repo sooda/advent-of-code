@@ -79,7 +79,7 @@ fn conj_input_state<'a, 'b>(config: &'a [Module], name: &str) -> HashMap<&'a str
     .collect()
 }
 
-fn setup_sim(config: &[Module]) -> (HashMap<&str, &Module>, HashMap<&str, Memory>) {
+fn setup_sim(config: &[Module]) -> (HashMap<&str, &Module>, HashMap<&str, Memory<'_>>) {
     let state = config.iter()
         .map(|m| {
             (&m.name as &str, match m.kind {

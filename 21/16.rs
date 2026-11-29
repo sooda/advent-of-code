@@ -35,7 +35,7 @@ impl<'a> Bitstream<'a> {
         out
     }
 
-    fn substream(&mut self, len: usize) -> Bitstream {
+    fn substream(&mut self, len: usize) -> Bitstream<'_> {
         let out = Bitstream {
             chs: self.chs,
             epos: self.epos,

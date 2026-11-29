@@ -1,4 +1,3 @@
-#![feature(hash_drain_filter)]
 use std::io::{self, BufRead};
 use std::collections::HashSet;
 
@@ -7,7 +6,7 @@ where
 F: Fn(&(i32, i32)) -> bool,
 T: Fn(&(i32, i32)) -> (i32, i32)
 {
-    let moving_part: HashSet<_> = dots.drain_filter(flip_predicate).collect();
+    let moving_part: HashSet<_> = dots.extract_if(flip_predicate).collect();
     dots.extend(moving_part.iter().map(transform));
 }
 

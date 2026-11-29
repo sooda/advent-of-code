@@ -24,7 +24,7 @@ fn first_time(discs: &Vec<(u32, u32)>) -> u32 {
     let mut i = 0;
     loop {
         let mut offs = 0;
-        for mut disk in offs_sizes.iter_mut() {
+        for disk in offs_sizes.iter_mut() {
             disk.0 = (disk.0 + 1) % disk.1;
             offs += disk.0;
         }

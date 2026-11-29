@@ -241,7 +241,7 @@ fn main() {
         .lines().map(|x| x.unwrap().chars().collect::<Vec<_>>()).collect::<Vec<_>>();
     let mut units = Vec::new();
     for (y, row) in map.iter_mut().enumerate() {
-        for (x, charclass) in row.iter_mut().enumerate().filter(|(_, &mut b)| "EG".contains(b)) {
+        for (x, charclass) in row.iter_mut().enumerate().filter(|&(_, &mut b)| "EG".contains(b)) {
             units.push(Unit {
                 x: x as i32,
                 y: y as i32,

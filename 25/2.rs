@@ -14,7 +14,7 @@ fn invalid(a: i64) -> bool {
 
 fn sum_of_invalid(ranges: &[(i64, i64)]) -> i64 {
     ranges.iter()
-        .flat_map(|&(a, b)| (a..=b))
+        .flat_map(|&(a, b)| a..=b)
         .filter(|&x| invalid(x)).sum()
 }
 
@@ -37,7 +37,7 @@ fn silly(a: i64) -> bool {
 
 fn sum_of_silly(ranges: &[(i64, i64)]) -> i64 {
     ranges.iter()
-        .flat_map(|&(a, b)| (a..=b))
+        .flat_map(|&(a, b)| a..=b)
         .filter(|&x| silly(x)).sum()
 }
 
