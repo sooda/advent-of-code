@@ -1,3 +1,7 @@
+use std::fs::File;
+use std::io::BufReader;
+use std::io::BufRead;
+
 fn fuel_cell_power_level(x: i32, y: i32, serial: i32) -> i32 {
     let rack_id = x + 10;
     (rack_id * y + serial) * rack_id / 100 % 10 - 5
@@ -76,6 +80,9 @@ fn largest_total_square(serial: i32) -> (i32, i32, i32, i32) {
 }
 
 fn main() {
+    let grid_serial = BufReader::new(File::open(&std::env::args().nth(1).unwrap()).unwrap())
+        .lines().next().unwrap().unwrap()
+        .parse().unwrap();
     assert_eq!(fuel_cell_power_level(3, 5, 8), 4);
     assert_eq!(fuel_cell_power_level(122, 79, 57), -5);
     assert_eq!(fuel_cell_power_level(217, 196, 39), 0);
@@ -84,11 +91,8 @@ fn main() {
     assert_eq!(square_power(21, 61, 42, 3), 30);
     assert_eq!(powerest_square(18, 3), (29, 33, 45));
     assert_eq!(powerest_square(42, 3), (30, 21, 61));
-
-    let puzzle_input = 9110;
-    println!("{:?}", powerest_square(puzzle_input, 3));
-
-    println!("{:?}", largest_total_square(puzzle_input));
+    println!("{:?}", powerest_square(grid_serial, 3));
+    println!("{:?}", largest_total_square(grid_serial));
     assert_eq!(largest_total_square(18), (113, 90, 269, 16));
     assert_eq!(largest_total_square(42), (119, 232, 251, 12));
 }

@@ -1,3 +1,7 @@
+use std::fs::File;
+use std::io::BufReader;
+use std::io::BufRead;
+
 fn bake(recipe_count: usize) -> usize {
     let mut recipes = vec![3, 7];
     let mut alice = 0;
@@ -47,16 +51,17 @@ fn bake_more(input: usize, sz: usize) -> usize {
 }
 
 fn main() {
+    let recipes = BufReader::new(File::open(&std::env::args().nth(1).unwrap()).unwrap())
+        .lines().next().unwrap().unwrap()
+        .parse().unwrap();
     assert!(bake(9) == 5158916779);
     assert!(bake(5) == 0124515891);
     assert!(bake(18) == 9251071085);
     assert!(bake(2018) == 5941429882);
-    let puzzle_input = 165061;
-    let puzzle_digits = 6;
-    println!("{:10}", bake(puzzle_input));
+    println!("{:10}", bake(recipes));
     assert!(bake_more(51589, 5) == 9);
     assert!(bake_more( 1245, 5) == 5);
     assert!(bake_more(92510, 5) == 18);
     assert!(bake_more(59414, 5) == 2018);
-    println!("{}", bake_more(puzzle_input, puzzle_digits));
+    println!("{}", bake_more(recipes, recipes.ilog10() as usize + 1));
 }
