@@ -1,9 +1,11 @@
 # Because cargo would be so boring for the puzzles, let's learn to use plain rustc.
 
 THIS_DAY := $(shell date +%d)
-THIS_YEAR := $(patsubst %,25/%,$(shell seq $(THIS_DAY)))
-YEARS := $(shell seq 16 24)
-DAYS := $(shell seq 1 25)
+THIS_YEAR := $(patsubst %,26/%,$(shell seq $(THIS_DAY)))
+YEARS_12 := $(shell seq 25 25)
+DAYS_12 := $(shell seq 1 12)
+YEARS_25 := $(shell seq 16 24)
+DAYS_25 := $(shell seq 1 25)
 
 OPTS := -g -O --edition=2024
 
@@ -18,7 +20,9 @@ libpath = $(patsubst %,$(LIBPATH),$(1))
 # helpful in many puzzles to parse the input
 LIBS := -L $(call libpath,regex)
 
-TARGETS := $(foreach y,$(YEARS),$(patsubst %,$(y)/%,$(DAYS))) $(THIS_YEAR)
+TARGETS := $(foreach y,$(YEARS_25),$(patsubst %,$(y)/%,$(DAYS_25)))
+TARGETS += $(foreach y,$(YEARS_12),$(patsubst %,$(y)/%,$(DAYS_12)))
+TARGETS += $(THIS_YEAR)
 OUTPUTS := $(patsubst %,%.out,$(TARGETS))
 
 MAKEFLAGS += --no-builtin-rules
