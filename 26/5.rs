@@ -23,7 +23,7 @@ fn oct(mut a: i32) -> i32 {
     b
 }
 
-fn operate(key: Key, a: i32) -> i32 {
+fn operate_raw(key: Key, a: i32) -> i32 {
     match key {
         Append(b) => a * 10 + b,
         Mul(b) => a * b,
@@ -34,20 +34,46 @@ fn operate(key: Key, a: i32) -> i32 {
     }
 }
 
-fn seek(keys: &[Key], num: i32, remaining: i32, set: &mut HashSet<i32>) {
+fn operate(key: Key, a: i32) -> i32 {
+    let b = operate_raw(key, a);
+    if b <= 9999 {
+        b
+    } else {
+        a
+    }
+}
+
+fn seek(keys: &[Key], num: i32, remaining: i32, set: &mut HashSet<i32>, seen: &mut HashSet<(i32, i32)>) {
+    if !seen.insert((num, remaining)) {
+        return;
+    }
     if remaining == 0 {
         set.insert(num);
         return;
     }
-    seek(keys, num, remaining - 1, set);
+    seek(keys, num, remaining - 1, set, seen);
     for &k in keys {
-        seek(keys, operate(k, num), remaining - 1, set);
+        seek(keys, operate(k, num), remaining - 1, set, seen);
     }
 }
 
 fn every_reachable_3(keys: &[Key]) -> i32 {
     let mut set = HashSet::new();
-    seek(keys, 0, 3, &mut set);
+    seek(keys, 0, 3, &mut set, &mut HashSet::new());
+    set.iter().sum()
+}
+
+fn every_reachable_n(keys: &[Key]) -> i32 {
+    let mut set = HashSet::new();
+    let mut seen = HashSet::new();
+    let mut prev_len = 0;
+    for depth in 1.. {
+        seek(keys, 0, depth, &mut set, &mut seen);
+        if set.len() == prev_len {
+            break;
+        }
+        prev_len = set.len();
+    }
     set.iter().sum()
 }
 
@@ -83,4 +109,5 @@ fn main() {
     assert_eq!(operate(Bksp, 2), 0);
     assert_eq!(operate(Bksp, 0), 0);
     println!("{:?}", every_reachable_3(&keys));
+    println!("{:?}", every_reachable_n(&keys));
 }
