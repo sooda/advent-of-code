@@ -6,7 +6,7 @@ enum Key {
     Append(i32),
     Mul(i32),
     Div(i32),
-    Replace(char, char),
+    Replace(i32, i32),
     Oct,
     Bksp
 }
@@ -23,12 +23,27 @@ fn oct(mut a: i32) -> i32 {
     b
 }
 
+fn repl(mut a: i32, from: i32, to: i32) -> i32 {
+    if a == 0 && from == 0 {
+        return to;
+    }
+    let mut b = 0;
+    let mut mul = 1;
+    while a > 0 {
+        let digit = a % 10;
+        b += if digit != from { digit } else { to } * mul;
+        mul *= 10;
+        a /= 10;
+    }
+    b
+}
+
 fn operate_raw(key: Key, a: i32) -> i32 {
     match key {
         Append(b) => a * 10 + b,
         Mul(b) => a * b,
         Div(b) => a / b,
-        Replace(b, c) => a.to_string().replace(b, &c.to_string()).parse().unwrap(),
+        Replace(b, c) => repl(a, b, c),
         Oct => oct(a),
         Bksp => a / 10,
     }
@@ -84,7 +99,7 @@ fn parse(repr: &str) -> Key {
         ['[', digit, ']'] => Append(p(digit)),
         ['[', '*', digit, ']'] => Mul(p(digit)),
         ['[', '/', digit, ']'] => Div(p(digit)),
-        ['[', dig1, '-', '>', dig2, ']'] => Replace(dig1, dig2),
+        ['[', dig1, '-', '>', dig2, ']'] => Replace(p(dig1), p(dig2)),
         ['[', 'o', 'c', 't', ']'] => Oct,
         ['[', 'b', 'k', 's', 'p', ']'] => Bksp,
         _ => panic!("cannot parse")
@@ -101,8 +116,8 @@ fn main() {
     assert_eq!(operate(Mul(11), 123), 1353);
     assert_eq!(operate(Div(7), 118), 16);
     assert_eq!(operate(Div(7), 16), 2);
-    assert_eq!(operate(Replace('1', '8'), 101), 808);
-    assert_eq!(operate(Replace('0', '8'), 0), 8);
+    assert_eq!(operate(Replace(1, 8), 101), 808);
+    assert_eq!(operate(Replace(0, 8), 0), 8);
     assert_eq!(operate(Oct, 123), 173);
     assert_eq!(operate(Oct, 173), 255);
     assert_eq!(operate(Bksp, 26), 2);
