@@ -57,6 +57,28 @@ fn add(a: Pos, b: Pos) -> Pos {
     (a.0 + b.0, a.1 + b.1)
 }
 
+fn neg(a: Pos) -> Pos {
+    (-a.0, -a.1)
+}
+
+fn sub(a: Pos, b: Pos) -> Pos {
+    add(a, neg(b))
+}
+
+/*
+fn right(p: Pos) -> Pos {
+    // x axis to right: rotates to y axis to down
+    // down: rotates to left
+    // left: rotates up
+    // up: rotates right
+    (-p.1, p.0)
+}
+
+fn left(p: Pos) -> Pos {
+    right(right(right(p)))
+}
+*/
+
 fn pos_factor(p: Pos) -> usize {
     (1 + 1000 * p.0 + p.1) as usize
 }
@@ -103,6 +125,61 @@ fn test(map: &Map, p: Pos, pattern: &str) -> bool {
         .all(|(ch, d)| ch == map.at(add(p, d)).copied().unwrap_or('#'))
 }
 
+fn entering_neigh(map: &Map, p: Pos) -> Option<Pos> {
+    // could also use test() but excessive
+    let d = [
+                  (0, -1),
+        (-1,  0),          (1,  0),
+                  (0,  1),
+    ];
+    let ents = [
+               "|F7",
+        "-FL",        "-7J",
+               "|LJ",
+    ];
+    // for a correct map, only one is possible, so stop at the first find
+    ents.into_iter()
+        .zip(d.into_iter())
+        .find(|&(ents, dd)| {
+            let mch = map.at(add(p, dd)).copied().unwrap_or('#');
+            ents.chars().any(|ch| ch == mch)
+        })
+        .map(|(_, dd)| add(p, dd))
+}
+
+fn cycle_between(map: &Map, begin: Pos, apos: Pos, bpos: Pos) -> Option<i32> {
+    let mut prev = begin;
+    let mut p = apos;
+    let mut len = 1;
+    while p != bpos {
+        len += 1;
+        let dp = sub(p, prev);
+        prev = p;
+        p = match map[p] {
+            '.' => {
+                // dried up elsewhere
+                return None;
+            },
+            '#' => panic!("trace ended at wall??"),
+            '|' | '-' => {
+                // keep going
+                add(p, dp)
+            },
+            'F' if dp == (-1,  0) => { add(p, ( 0,  1)) }, // left then down
+            'F' if dp == ( 0, -1) => { add(p, ( 1,  0)) }, // up then right
+            '7' if dp == ( 1,  0) => { add(p, ( 0,  1)) }, // right then down
+            '7' if dp == ( 0, -1) => { add(p, (-1,  0)) }, // up then left
+            'L' if dp == ( 0,  1) => { add(p, ( 1,  0)) }, // down then right
+            'L' if dp == (-1,  0) => { add(p, ( 0, -1)) }, // left then up
+            'J' if dp == ( 0,  1) => { add(p, (-1,  0)) }, // down then left
+            'J' if dp == ( 1,  0) => { add(p, ( 0, -1)) }, // right then up
+            _ => panic!("bad"),
+        };
+
+    }
+    Some(len)
+}
+
 fn deduce_one(map: &Map, p: Pos) -> char {
     // TODO test only one of the four mirror-equivalents now that it is rotated
     // TODO catch impossible cases? no need? input ok and no bugs
@@ -115,8 +192,10 @@ fn deduce_one(map: &Map, p: Pos) -> char {
     let downs =  [true, false, true, true, false, false];
     let lefts =  [false, true, false, true, false, true];
     let rights = [false, true, true, false, true, false];
-    // if can go up, can go to these; if cannot go up, may hit any of these; etc
+    // if can go up, must go to one of these; if cannot go up, may hit any of these
+    // note that '.' is not included: need certainty at this point
     let uu = "|F7"; let nuu = "-LJ#";
+    // etc
     let dd = "|LJ"; let ndd = "-F7#";
     let ll = "-FL"; let nll = "|7J#";
     let rr = "-7J"; let nrr = "|FL#";
@@ -181,19 +260,6 @@ fn deduce_one(map: &Map, p: Pos) -> char {
                 }
             }
         }
-        // mirror case
-        if u && r { // this is L
-            for l in nll.chars() {
-                for d in ndd.chars() {
-                    let st = [
-                        '?', '?', '?',
-                        l, trace, '?',
-                        '?', d, '?'
-                    ];
-                    conv.push(st.iter().collect::<String>());
-                }
-            }
-        }
         // must not go left or right
         if u && d { // this is |
             for l in nll.chars() {
@@ -213,9 +279,77 @@ fn deduce_one(map: &Map, p: Pos) -> char {
         // F..
         // |F7
         // |.|
-        // does this fit some of them? or too clever at this time?
-    }
+        //
+        // ???
+        // |F7
+        // |.|   or |||
+        // but the "dead end" would be filled by another case by "must go up and down" rule; no need
 
+        // 2x2/2x1/1x2 case: must not form smaller loops than whole world
+        // might be enough to do 2x1/1x2 for now:
+        // if both are entered by a signal,
+        // and if that signal is the same,
+        // then recognize what two would make loop,
+        // try inserting "not from left" to the right and seeking solution for the left, and
+        // try inserting "not from right" to the left and seeking solution for the right
+        // same for up/down done when rotating
+        // ┌..  ┌─┐  ..┐  .┐  ┌────.  ..
+        // └─┘  ..┘  │┌┘  .┘  └────.  └┘
+        //           ││┌
+        //           └┘└
+
+        let w = map.0[0].len() as i32;
+        let q = (p.0 + 1, p.1);
+        let totcount = map.iter().filter(|&(_, ch)| ch != '#').count() as i32;
+        if q.0 < w && map[q] == '.' {
+            if let (Some(apos), Some(bpos)) = (entering_neigh(map, p), entering_neigh(map, q)) {
+                if let Some(len) = cycle_between(map, p, apos, bpos) {
+                    if len < totcount - 4 {
+                        let adir = sub(apos, p);
+                        let abovec = map.at(add(p, ( 0, -1))).copied().unwrap_or('#');
+                        let belowc = map.at(add(p, ( 0,  1))).copied().unwrap_or('#');
+                        let leftc  = map.at(add(p, (-1,  0))).copied().unwrap_or('#');
+                        match adir {
+                            // from up
+                            (0, -1) => {
+                                // can't go left? choose down
+                                if nll.chars().any(|c| leftc == c) {
+                                    return '|';
+                                }
+                                // can't go down? choose left
+                                if ndd.chars().any(|c| belowc == c) {
+                                    return 'J';
+                                }
+                            },
+                            // from left
+                            (-1, 0) => {
+                                // can't go up? choose down
+                                if nuu.chars().any(|c| abovec == c) {
+                                    return '7';
+                                }
+                                // can't go down? choose up
+                                if ndd.chars().any(|c| belowc == c) {
+                                    return 'J';
+                                }
+                            },
+                            // from below
+                            (0,  1) => {
+                                // can't go left? choose up
+                                if nll.chars().any(|c| leftc == c) {
+                                    return '|';
+                                }
+                                // can't go up? choose left
+                                if nuu.chars().any(|c| abovec == c) {
+                                    return '7';
+                                }
+                            },
+                            _ => panic!("from where??")
+                        };
+                    }
+                }
+            }
+        }
+    }
     for pattern in conv {
         if test(map, p, &pattern) {
             return pattern.chars().nth(4).unwrap();
@@ -265,7 +399,7 @@ fn deduce(map: &Map) -> Map {
 }
 
 fn deduce_print_time(mut map: Map) -> usize {
-    for _ in 0..99 {
+    for _ in 0..999 {
         if false {
             dump(&map);
         }
@@ -283,6 +417,9 @@ fn deduce_print_time(mut map: Map) -> usize {
     if false {
         dump(&map);
     }
+    // 140*140=19600
+    println!("cycle len {}", cycle_between(&map, (0, 0), (1, 0), (0, 0)).expect("no final cycle??"));
+    println!("trace cnt {}", map.iter().filter(|&(_, ch)| ch != '#').count());
     print_time(&map)
 }
 
@@ -292,6 +429,32 @@ fn parse(file: &str) -> Map {
         .map(|l| l.chars().collect())
         .collect())
 }
+
+// ┐┌─┐
+// │..┘ not L-
+// ┘..┐
+// ┐└┐.
+//
+// ┘┌┐└
+// .... not LJ
+// .┌─┘
+//
+// also longer
+// ┌─┘└────┐│
+// │┌────...└ not 7
+// ┘└────...─ not J
+// ..───┐┌┐┌─
+//
+// harder
+// └─...┐│└
+// ───..┘└─
+// ──..──┐┌
+// ┌┐..┌─┘│
+// ┘└┘└┘┌─┘
+// ┌─┐┌─┘┌─
+//
+// also could verify that no impossible cases like pipe going to dead end?
+// (no dead ends possible though?)
 
 fn main() {
     let mut file = String::new();
