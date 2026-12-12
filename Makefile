@@ -7,7 +7,7 @@ DAYS_12 := $(shell seq 1 12)
 YEARS_25 := $(shell seq 16 24)
 DAYS_25 := $(shell seq 1 25)
 
-OPTS := -g -O --edition=2024
+OPTS := -g -O --edition=2024 --verbose
 
 # not that helpful during quick development,
 # but good to periodically check the entire repo
