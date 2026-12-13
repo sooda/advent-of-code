@@ -57,7 +57,7 @@ type EdgeResults = [EdgeResult; 4];
 fn seek_onelevel(map: &Map, begin: Vec2, begindir: usize, paths: &HashMap<char, EdgeResults>) -> HashMap::<(Vec2, usize), usize> {
     let w = map[0].len();
     let h = map.len();
-    let mut heap: BinaryHeap<(Reverse<usize>, Reverse<usize>, Vec2, usize)> = BinaryHeap::new(); // heuristic, dist, pose, entering node idx
+    let mut heap: BinaryHeap<(Reverse<usize>, Reverse<usize>, (Vec2, usize))> = BinaryHeap::new(); // heuristic, dist, (pos, entering node idx)
     // pose includes entering node idx
     let mut distances: HashMap::<(Vec2, usize), usize> = HashMap::new();
 
@@ -67,56 +67,41 @@ fn seek_onelevel(map: &Map, begin: Vec2, begindir: usize, paths: &HashMap<char, 
     };
 
     distances.insert((begin, begindir), 0);
-    heap.push((Reverse(heuristic((begin, begindir))), Reverse(0), begin, begindir));
+    heap.push((Reverse(heuristic((begin, begindir))), Reverse(0), (begin, begindir)));
 
     while let Some(current) = heap.pop() {
-        // println!("at {:?}", current);
-        let (Reverse(_heur_i), Reverse(dist_i), pos_i, node_i) = current;
+        let (Reverse(_heur_i), Reverse(dist_i), (pos_i, node_i)) = current;
 
         let tile_i = map[pos_i.1][pos_i.0];
+
+        let mut try_visit = |pose_j, edgecost| {
+            let dist_j = dist_i + edgecost;
+            let heur_j = dist_j;// + heuristic((pos_i, node_i));
+
+            let old_dist = distances.get(&pose_j).copied().unwrap_or(usize::MAX);
+            if dist_j < old_dist {
+                heap.push((Reverse(heur_j), Reverse(dist_j), pose_j));
+                distances.insert(pose_j, dist_j);
+            }
+        };
+
         let dirs = [(-1isize, 0isize), (0, -1), (1, 0), (0, 1)];
 
-        // edges are: move to another node within this tile,
-        // or move to neighboring tile
         // left top right bottom
-        for node_j in 0..4 {
-            if let Some(mpath) = paths[&tile_i][node_i][node_j] {
-                let pos_j = pos_i;
-                let dist_j = dist_i + mpath;
-                let heur_j = dist_j + heuristic((pos_i, node_i));
-
-                let old_dist = distances.get(&(pos_j, node_j)).copied().unwrap_or(usize::MAX);
-                let should_visit = dist_j < old_dist;
-                if !should_visit {
-                    // println!("no");
+        for (exit_id, d) in dirs.iter().enumerate() {
+            // move within tile first...
+            if let Some(tilepath) = paths[&tile_i][node_i][exit_id] {
+                let pos_j = (pos_i.0 + d.0 as usize, pos_i.1 + d.1 as usize);
+                let tile_j = map.get(pos_j.1)
+                    .and_then(|row| row.get(pos_j.0).copied())
+                    .unwrap_or('#');
+                if tile_j != '#' {
+                    // then step into neighboring tile, if exists
+                    let node_j = (exit_id + 2) % 4;
+                    try_visit((pos_j, node_j), tilepath + 1);
                 } else {
-                    heap.push((Reverse(heur_j), Reverse(dist_j), pos_j, node_j));
-                    distances.insert((pos_j, node_j), dist_j);
-                }
-            }
-        }
-        //for (edge_ij, d) in dirs.into_iter().enumerate()
-        {
-            let node_j = (node_i + 2) % 4;
-            let d = dirs[node_i];
-
-            let pos_j = (pos_i.0 + d.0 as usize, pos_i.1 + d.1 as usize);
-            let tile_j = map.get(pos_j.1)
-                .and_then(|row| row.get(pos_j.0).copied())
-                .unwrap_or('#');
-            if tile_j == '#' {
-                continue;
-            }
-
-            //if let Some(mpath) = paths[&tile_i][node_i][node_j]
-            {
-                let dist_j = dist_i + 1; // tile travel and hop to next tile?
-                let heur_j = dist_j + heuristic((pos_j, node_j));
-
-                let old_dist = distances.get(&(pos_j, node_j)).copied().unwrap_or(usize::MAX);
-                if dist_j < old_dist {
-                    heap.push((Reverse(heur_j), Reverse(dist_j), pos_j, node_j));
-                    distances.insert((pos_j, node_j), dist_j);
+                    // or just step within this tile for outermost edge
+                    try_visit((pos_i, exit_id), tilepath);
                 }
             }
         }
@@ -146,6 +131,7 @@ fn seek_onelevel(map: &Map, begin: Vec2, begindir: usize, paths: &HashMap<char, 
     }
     distances
 }
+
 
 fn shortest_way_across(ws: &Workshop) -> usize {
     let sz = {
@@ -193,14 +179,22 @@ fn shortest_way_across(ws: &Workshop) -> usize {
         };
         [endcost(ledge, 0), endcost(tedge, 1), endcost(redge, 2), endcost(bedge, 3)]
     };
-    let edgedists_recu = |_: char, map: &Map, paths: &EdgesMap| {
+    let edgedists_recu = |ch: char, map: &Map, paths: &EdgesMap| {
+        if false {
+            println!("DO {:?}", ch);
+            dump(&map);
+        }
         // valid gates only ever at middle pos even in recursive mode, others not useful
         let ldists = edge_dijk(&map, ledge, 0, &paths);
         let tdists = edge_dijk(&map, tedge, 1, &paths);
         let rdists = edge_dijk(&map, redge, 2, &paths);
         let bdists = edge_dijk(&map, bedge, 3, &paths);
+        if false {
+            println!("RESULT {:?} = {:?}", ch, [ldists, tdists, rdists, bdists]);
+        }
         [ldists, tdists, rdists, bdists]
     };
+
     let mut prevlevel_paths = mundane_paths;
     for _ in 0..9 {
         let next_paths = ws.recursive_rooms.iter()
