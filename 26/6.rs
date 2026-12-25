@@ -3,51 +3,23 @@ use std::collections::{HashMap, VecDeque};
 
 type Graph = HashMap::<i32, Vec<i32>>;
 
-fn bfs(connections: &Graph, origin: i32, dest: i32)
-    -> (HashMap<i32, i32>, HashMap<i32, i32>)
-{
-    let mut queue = VecDeque::new();
-    let mut distances = HashMap::new();
-    let mut parents = HashMap::new();
-
-    queue.push_back((origin, 0));
-    distances.insert(origin, 0);
-
-    while let Some(current) = queue.pop_front() {
-        let (p, dist) = current;
-        if p == dest {
+fn path_to_corner(connections: &Graph, mut pos: i32) -> Vec<i32> {
+    let mut prev = pos;
+    let mut path = Vec::new();
+    path.push(pos);
+    loop {
+        let (next, count) = connections[&pos].iter()
+            .map(|&n| (n, connections[&n].len()))
+            .find(|&(n, c)| n != prev && c <= 3)
+            .expect("edge not ok?");
+        prev = pos;
+        pos = next;
+        path.push(pos);
+        if count == 2 {
             break;
         }
-        if let Some(neighs) = connections.get(&p) {
-            for &nextpos in neighs {
-                if !distances.contains_key(&nextpos) {
-                    distances.insert(nextpos, dist + 1);
-                    parents.insert(nextpos, p);
-                    queue.push_back((nextpos, dist + 1));
-                }
-            }
-        }
     }
-
-    (distances, parents)
-}
-
-fn walk_back(parents: &HashMap<i32, i32>, start: i32) -> Vec<i32> {
-    let mut steps = Vec::<i32>::new();
-    let mut pos = start;
-    steps.push(pos);
-    while let Some(&next) = parents.get(&pos) {
-        steps.push(next);
-        pos = next;
-    }
-    steps.reverse();
-
-    steps
-}
-
-fn path(connections: &Graph, origin: i32, dest: i32) -> Vec<i32> {
-    let (_, parents) = bfs(connections, origin, dest);
-    walk_back(&parents, dest)
+    path
 }
 
 fn erase(g: &mut Graph, a: i32) {
@@ -93,20 +65,7 @@ fn gridize(spec: &[(i32, Vec<i32>)]) -> Vec<Vec<i32>> {
         .map(|(&l, _)| l)
         .collect();
     assert_eq!(corners.len(), 4);
-    let [a, b, c, d] = corners[0..4] else { panic!() };
-    let ab = path(&connections, a, b);
-    let ac = path(&connections, a, c);
-    let ad = path(&connections, a, d);
-    let (near, _far) = if ab.len() == ac.len() {
-        (((b, ab), (c, ac)), (d, ad))
-    } else if ab.len() == ad.len() {
-        (((b, ab), (d, ad)), (c, ac))
-    } else if ac.len() == ad.len() {
-        (((c, ac), (d, ad)), (b, ab))
-    } else {
-        panic!("no good corners");
-    };
-    let (_, surface) = near.0;
+    let surface = path_to_corner(&connections, corners[0]);
     let sz = surface.len(); // guaranteed odd; spec says there's a midpoint
     let mut cells = Vec::new();
 
