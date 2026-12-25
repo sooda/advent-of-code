@@ -3,7 +3,7 @@ use std::io::{self, BufRead};
 const N: usize = 6;
 
 fn transform(instructions: &[char]) -> Vec<usize> {
-    let waypoints = ['r', 'o', 'y', 'g', 'b', 'v'];
+    let waypoints = ['o', 'y', 'g', 'b', 'v', 'r'];
     instructions.into_iter()
         .map(|inst| {
             waypoints.iter()
@@ -14,10 +14,11 @@ fn transform(instructions: &[char]) -> Vec<usize> {
 }
 
 fn travel_distance(mut pos: usize, instructions: &[usize]) -> usize {
+    pos = N - 1 + pos;
     let mut dist = 0;
     for stop in instructions {
-        // from waypoint pos % N to waypoint stop % N
-        // pos + 1 to force one full rotation if equal
+        // from waypoint pos % N to waypoint stop % N (note, stop < N)
+        // add N to deal with negatives; +1 to go over initial pos == stop
         let steps = (N + stop - (pos + 1) % N) % N;
         pos += steps + 1;
         dist += steps + 1;
@@ -27,15 +28,10 @@ fn travel_distance(mut pos: usize, instructions: &[usize]) -> usize {
 
 fn travel_far(mut instructions: Vec<usize>) -> usize {
     instructions.sort_unstable();
-    // the first jumps are special
-    let split = instructions.iter()
-        .position(|&i| i != 0)
-        .expect("too simple");
-    // or more explicitly, travel_distance(0, &instructions[..split]);
-    let mut pos = N * split;
     instructions.reverse();
-    pos += travel_distance(pos, &instructions[..instructions.len() - split]);
-    pos
+    // could also "uniq --count" this now and speed up by computing N * steps
+    // and considering the thresholds, but hey, the input is only ~1000 long.
+    travel_distance(0, &instructions)
 }
 
 fn main() {
