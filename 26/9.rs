@@ -180,7 +180,7 @@ fn cycle_between(map: &Map, begin: Pos, apos: Pos, bpos: Pos) -> Option<i32> {
     Some(len)
 }
 
-fn deduce_one(map: &Map, p: Pos) -> char {
+fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
     // TODO test only one of the four mirror-equivalents now that it is rotated
     // TODO catch impossible cases? no need? input ok and no bugs
     let mut conv = Vec::new();
@@ -284,7 +284,13 @@ fn deduce_one(map: &Map, p: Pos) -> char {
         // |F7
         // |.|   or |||
         // but the "dead end" would be filled by another case by "must go up and down" rule; no need
-
+    }
+    for pattern in conv {
+        if test(map, p, &pattern) {
+            return pattern.chars().nth(4).unwrap();
+        }
+    }
+    if special {
         // 2x2/2x1/1x2 case: must not form smaller loops than whole world
         // might be enough to do 2x1/1x2 for now:
         // if both are entered by a signal,
@@ -350,11 +356,6 @@ fn deduce_one(map: &Map, p: Pos) -> char {
             }
         }
     }
-    for pattern in conv {
-        if test(map, p, &pattern) {
-            return pattern.chars().nth(4).unwrap();
-        }
-    }
 
     '.'
 }
@@ -388,38 +389,46 @@ fn rotatemap(map: &Map) -> Map {
     next
 }
 
-fn deduce(map: &Map) -> Map {
+fn deduce(map: &Map, special: bool) -> Map {
     let mut next = map.clone();
     for (p, ch) in map.iter() {
         if ch == '.' {
-            next[p] = deduce_one(&map, p);
+            next[p] = deduce_one(&map, p, special);
         }
     }
     next
 }
 
-fn deduce_print_time(mut map: Map) -> usize {
+fn deduce_print_time(mut map: Map, special: bool) -> usize {
+    let mut spe = false;
     for _ in 0..999 {
         if false {
             dump(&map);
         }
         let prev = map.clone();
-        let mut next = deduce(&map);
-        next = deduce(&rotatemap(&next));
-        next = deduce(&rotatemap(&next));
-        next = deduce(&rotatemap(&next));
+        let mut next = deduce(&map, spe);
+        next = deduce(&rotatemap(&next), spe);
+        next = deduce(&rotatemap(&next), spe);
+        next = deduce(&rotatemap(&next), spe);
         next = rotatemap(&next);
         map = next;
         if map.0 == prev.0 {
-            break;
+            if !special || spe {
+                break;
+            }
+            if special {
+                spe = true;
+            }
         }
     }
     if false {
         dump(&map);
     }
-    // 140*140=19600
-    println!("cycle len {}", cycle_between(&map, (0, 0), (1, 0), (0, 0)).expect("no final cycle??"));
-    println!("trace cnt {}", map.iter().filter(|&(_, ch)| ch != '#').count());
+    if special {
+        // 140*140=19600
+        println!("cycle len {}", cycle_between(&map, (0, 0), (1, 0), (0, 0)).expect("no final cycle??"));
+        println!("trace cnt {}", map.iter().filter(|&(_, ch)| ch != '#').count());
+    }
     print_time(&map)
 }
 
@@ -461,5 +470,6 @@ fn main() {
     io::stdin().read_to_string(&mut file).unwrap();
     let map = parse(&file);
     assert_eq!(rotatemap(&rotatemap(&rotatemap(&rotatemap(&map)))).0, map.0);
-    println!("{:?}", deduce_print_time(map));
+    println!("{:?}", deduce_print_time(map.clone(), false));
+    println!("{:?}", deduce_print_time(map, true));
 }
