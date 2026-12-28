@@ -74,13 +74,15 @@ fn seek_onelevel(map: &Map, begin: Vec2, begindir: usize, paths: &HashMap<char, 
 
         let tile_i = map[pos_i.1][pos_i.0];
 
-        let mut try_visit = |pose_j, edgecost| {
+        let mut try_visit = |pose_j, edgecost, go| {
             let dist_j = dist_i + edgecost;
             let heur_j = dist_j;// + heuristic((pos_i, node_i));
 
             let old_dist = distances.get(&pose_j).copied().unwrap_or(usize::MAX);
             if dist_j < old_dist {
-                heap.push((Reverse(heur_j), Reverse(dist_j), pose_j));
+                if go {
+                    heap.push((Reverse(heur_j), Reverse(dist_j), pose_j));
+                }
                 distances.insert(pose_j, dist_j);
             }
         };
@@ -98,10 +100,13 @@ fn seek_onelevel(map: &Map, begin: Vec2, begindir: usize, paths: &HashMap<char, 
                 if tile_j != '#' {
                     // then step into neighboring tile, if exists
                     let node_j = (exit_id + 2) % 4;
-                    try_visit((pos_j, node_j), tilepath + 1);
+                    try_visit((pos_j, node_j), tilepath + 1, true);
+                    // that's an unnecessary "transit node", only mark it visited so the neigbor
+                    // doesn't try to jump back, but don't traverse
+                    try_visit((pos_i, exit_id), tilepath, false);
                 } else {
                     // or just step within this tile for outermost edge
-                    try_visit((pos_i, exit_id), tilepath);
+                    try_visit((pos_i, exit_id), tilepath, true);
                 }
             }
         }
