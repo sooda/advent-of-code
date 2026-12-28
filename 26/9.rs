@@ -112,13 +112,13 @@ fn print_time(map: &Map) -> usize {
     map.iter().map(|(p, t)| cost(t, p)).sum()
 }
 
-fn test(map: &Map, p: Pos, pattern: &str) -> bool {
+fn test(map: &Map, p: Pos, pattern: &[char]) -> bool {
     let d = [
         (-1, -1), (0, -1), (1, -1),
         (-1,  0), (0,  0), (1,  0),
         (-1,  1), (0,  1), (1,  1),
     ];
-    pattern.chars()
+    pattern.iter().copied()
         .zip(d.into_iter())
         .filter(|&(ch, _)| ch != '?')
         .filter(|&(_, d)| d != (0, 0)) // need to have that to zip pattern
@@ -181,18 +181,17 @@ fn cycle_between(map: &Map, begin: Pos, apos: Pos, bpos: Pos) -> Option<i32> {
 }
 
 fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
-    // TODO test only one of the four mirror-equivalents now that it is rotated
     // TODO catch impossible cases? no need? input ok and no bugs
     let mut conv = Vec::new();
 
     // dual ends: from side to another
-    let chs =    ['|',    '-',   'F',   '7',  'L',  'J'];
+    let chs =    ['|',     'J'];
     // can go up from here? etc
-    let ups =    [true, false, false, false, true, true];
-    let downs =  [true, false, true, true, false, false];
-    let lefts =  [false, true, false, true, false, true];
-    let rights = [false, true, true, false, true, false];
-    // if can go up, must go to one of these; if cannot go up, may hit any of these
+    let ups =    [true,   true];
+    let downs =  [true,  false];
+    let lefts =  [false,  true];
+    let rights = [false, false];
+    // if can go up, must go to one of these; if cannot go up, may hit any of those
     // note that '.' is not included: need certainty at this point
     let uu = "|F7"; let nuu = "-LJ#";
     // etc
@@ -209,6 +208,7 @@ fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
         let lplace = if l { ll } else { dc };
         let rplace = if r { rr } else { dc };
 
+        // each trace has two known connections; try if neighbors include them
         for u in uplace.chars() {
             for d in dplace.chars() {
                 for l in lplace.chars() {
@@ -218,36 +218,13 @@ fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
                             l, trace, r,
                             '?', d, '?'
                         ];
-                        conv.push(st.iter().collect::<String>());
+                        conv.push(st);
                     }
                 }
             }
         }
 
-        // can go r: coming from right,
-        // must go {left, up, down}:
-        // must not go {up/down, left/down, left/up}
-        /*
-         * ?-?  ?J?
-         * ?-J  ?--
-         * ?#?  ?#?
-         */
-        if r {
-            for r in rplace.chars() {
-                for u in nuu.chars() {
-                    for d in ndd.chars() {
-                        let st = [
-                            '?', u, '?',
-                            '?', trace, r,
-                            '?', d, '?'
-                        ];
-                        conv.push(st.iter().collect::<String>());
-                    }
-                }
-            }
-        }
-
-        // must do up/left turn exactly because corner block
+        // must do up/left turn exactly? try if right and down form a corner
         if u && l { // this is J
             for r in nrr.chars() {
                 for d in ndd.chars() {
@@ -256,11 +233,11 @@ fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
                         '?', trace, r,
                         '?', d, '?'
                     ];
-                    conv.push(st.iter().collect::<String>());
+                    conv.push(st);
                 }
             }
         }
-        // must not go left or right
+        // must not go left or right? try if this is a tunnel
         if u && d { // this is |
             for l in nll.chars() {
                 for r in nrr.chars() {
@@ -269,25 +246,21 @@ fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
                         l, trace, r,
                         '?', '?', '?'
                     ];
-                    conv.push(st.iter().collect::<String>());
+                    conv.push(st);
                 }
             }
         }
 
         // or that becomes F because coming from right and must go down
         // otherwise only L would fit and it would make an illegal dead end
-        // F..
-        // |F7
-        // |.|
-        //
         // ???
-        // |F7
-        // |.|   or |||
+        // |F7 (or |F-)
+        // |.| (or |||, but would disallow L)
         // but the "dead end" would be filled by another case by "must go up and down" rule; no need
     }
     for pattern in conv {
         if test(map, p, &pattern) {
-            return pattern.chars().nth(4).unwrap();
+            return pattern[4];
         }
     }
     if special {
@@ -304,6 +277,7 @@ fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
         //           ││┌
         //           └┘└
 
+        let any = |nopes: &str, ch: char| nopes.chars().any(|c| ch == c);
         let w = map.0[0].len() as i32;
         let q = (p.0 + 1, p.1);
         let totcount = map.iter().filter(|&(_, ch)| ch != '#').count() as i32;
@@ -319,33 +293,33 @@ fn deduce_one(map: &Map, p: Pos, special: bool) -> char {
                             // from up
                             (0, -1) => {
                                 // can't go left? choose down
-                                if nll.chars().any(|c| leftc == c) {
+                                if any(nll, leftc) {
                                     return '|';
                                 }
                                 // can't go down? choose left
-                                if ndd.chars().any(|c| belowc == c) {
+                                if any(ndd, belowc) {
                                     return 'J';
                                 }
                             },
                             // from left
                             (-1, 0) => {
                                 // can't go up? choose down
-                                if nuu.chars().any(|c| abovec == c) {
+                                if any(nuu, abovec) {
                                     return '7';
                                 }
                                 // can't go down? choose up
-                                if ndd.chars().any(|c| belowc == c) {
+                                if any(ndd, belowc) {
                                     return 'J';
                                 }
                             },
                             // from below
                             (0,  1) => {
                                 // can't go left? choose up
-                                if nll.chars().any(|c| leftc == c) {
+                                if any(nll, leftc) {
                                     return '|';
                                 }
                                 // can't go up? choose left
-                                if nuu.chars().any(|c| abovec == c) {
+                                if any(nuu, abovec) {
                                     return '7';
                                 }
                             },
