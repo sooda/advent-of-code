@@ -15,7 +15,6 @@ fn findall(prog: &[Ins], result: i64) -> i64 {
     let mut nextranges = Vec::new();
 
     for ins in prog.iter() {
-        nextranges.clear();
         for ai in 0..ranges.len() {
             let (amin, amax, aprev_sign, aprev_offset, aweight) = ranges[ai];
             let gmina = aprev_sign * amin + aprev_offset;
@@ -36,63 +35,35 @@ fn findall(prog: &[Ins], result: i64) -> i64 {
             }
         }
         ranges.clear();
-        ranges.extend_from_slice(&nextranges);
-        nextranges.clear();
+        std::mem::swap(&mut ranges, &mut nextranges);
 
         for &(min, max, prev_sign, prev_offset, weight) in &ranges {
             let (sign, offset) = (ins.sign * prev_sign, ins.x + ins.sign * prev_offset);
 
-            let mut nextmin = min;
-            let mut nextmax = max;
-            let mut elsemin = min;
-            let mut elsemax = max;
             if let Some(cond) = ins.cond {
                 // acc0 = prev_sign * acc + prev_offset
                 // acc1 = stuff if acc0 > 1055 => (prev_sign * acc + prev_offset) > 1055
                 // for prevpos: acc > 1055 - prev_offset, for !prevpos: acc < prev_offset - 1055
                 // acc1 = stuff if acc0 < 460 => (prev_sign * acc + prev_offset) < 460
                 // for prevpos: acc < 460 - prev_offset, for !prevpos: acc > prev_offset - 460
-                // explicitly written for readability, but could be made more succinct, as below.
-                if cond.0 { // acc > cond.1
-                    if prev_sign == 1 {
-                        // accp > self - prev
-                        nextmin = cond.1 - prev_offset + 1;
-                        // accp <= self - prev
-                        elsemax = cond.1 - prev_offset; // nextmin - 1
-                    } else {
-                        // accp < prev - self
-                        nextmax = prev_offset - cond.1 - 1;
-                        // accp >= prev - self
-                        elsemin = prev_offset - cond.1; // nextmax + 1
-                    }
-                    // ^ next = prev_sign * (cond.1 - prev_offset) + prev_sign
-                    //       == prev_sign * (cond.1 - prev_offset + 1)
-                    //   else = prev_sign * (cond.1 - prev_offset)
-                } else { // acc < cond.1
-                    if prev_sign == 1 {
-                        // accp < self - prev
-                        nextmax = cond.1 - prev_offset - 1;
-                        // accp >= self - prev
-                        elsemin = cond.1 - prev_offset; // nextmax + 1
-                    } else {
-                        // accp > prev - self
-                        nextmin = prev_offset - cond.1 + 1;
-                        // accp <= prev - self
-                        elsemax = prev_offset - cond.1; // nextmin - 1
-                    }
-                    // ^ next = prev_sign * (cond.1 - prev_offset) - prev_sign
-                    //       == prev_sign * (cond.1 - prev_offset - 1)
-                    //   else = prev_sign * (cond.1 - prev_offset)
-                }
-                let nextmin = min.max(nextmin);
-                let nextmax = max.min(nextmax);
-                let elsemin = min.max(elsemin);
-                let elsemax = max.min(elsemax);
+                let cond_off = cond.1 - prev_offset;
+                let (nextmin, nextmax, elsemin, elsemax) = match (cond.0, prev_sign == 1) {
+                    // accp > self - prev, accp <= self - prev
+                    (true, true)   => (cond_off + 1, max,    min, cond_off),
+                    // accp < prev - self, accp >= prev - self
+                    (true, false)  => (min, -(cond_off + 1), -cond_off, max),
+                    // accp < self - prev, accp >= self - prev
+                    (false, true)  => (min, cond_off - 1,    cond_off, max),
+                    // accp > prev - self, accp <= prev - self
+                    (false, false) => (-(cond_off - 1), max, min, -cond_off),
+                };
                 if nextmin <= nextmax {
-                    nextranges.push((nextmin, nextmax, sign, offset, weight));
+                    nextranges.push((nextmin.max(min), nextmax.min(max),
+                        sign, offset, weight));
                 }
                 if elsemin <= elsemax {
-                    nextranges.push((elsemin, elsemax, prev_sign, prev_offset, weight));
+                    nextranges.push((elsemin.max(min), elsemax.min(max),
+                        prev_sign, prev_offset, weight));
                 }
             } else {
                 // nop min/max, just operate
@@ -101,7 +72,7 @@ fn findall(prog: &[Ins], result: i64) -> i64 {
 
         }
         ranges.clear();
-        ranges.extend_from_slice(&nextranges);
+        std::mem::swap(&mut ranges, &mut nextranges);
     }
 
     let mut total = 0;
