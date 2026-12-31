@@ -60,14 +60,7 @@ fn shortest_paths_one(world: &Worldn) -> usize {
     sum
 }
 
-// 1. get best path for each player
-// 2. try alternating steps, so that each step gets at least one player closer to goal
-// 3. also, maybe it only makes sense to alternate moves after the moving player has reached a
-//    turn: do long runs of UUU/DDD/LLL/RRR to save effort in that aliasing state space?
-//    however the example even doesn't do this with the first single D
-// hmm, following just that path did not quite work? okay but not the best
-
-fn seek2(distancess: &[HashMap<Vec2, BfsDistance>], edgess: &[HashMap<Vec2, Vec2>], _paths: &[Vec<Vec2>], world: &Worldn, plrs: &[Vec2]) -> usize {
+fn seek2(distancess: &[HashMap<Vec2, BfsDistance>], world: &Worldn, plrs: &[Vec2]) -> usize {
     // TODO collect path for demo. include in dist map?
     let mut heap: BinaryHeap<(Reverse<usize>, Reverse<usize>, Vec<Vec2>)> = BinaryHeap::new();
     let mut distances: HashMap::<Vec<Vec2>, usize> = HashMap::new();
@@ -90,13 +83,9 @@ fn seek2(distancess: &[HashMap<Vec2, BfsDistance>], edgess: &[HashMap<Vec2, Vec2
         }
 
         for p in 0..plrs_i.len() {
-            // try best shot of this player in this tile
             if world.map[plrs_i[p].1][plrs_i[p].0] == 'S' {
                 continue;
             }
-            let babystep = edgess[p][&plrs_i[p]];
-            let _d = (babystep.0 - plrs_i[p].0, babystep.1 - plrs_i[p].1);
-            // or not, just all of them, and trust the heuristic
             for d in [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)]
             {
                 let mut nextplrs = plrs_i.clone();
@@ -110,10 +99,7 @@ fn seek2(distancess: &[HashMap<Vec2, BfsDistance>], edgess: &[HashMap<Vec2, Vec2
                 let heur_j = dist_j + heuristic(&nextplrs);
 
                 let old_dist = distances.get(&nextplrs).copied().unwrap_or(usize::MAX);
-                let should_visit = dist_j < old_dist;
-                if !should_visit {
-                    // println!("no");
-                } else {
+                if dist_j < old_dist {
                     heap.push((Reverse(heur_j), Reverse(dist_j), nextplrs.clone()));
                     distances.insert(nextplrs.clone(), dist_j);
                 }
@@ -133,27 +119,11 @@ fn shortest_broadcast_one(world: &Worldn) -> usize {
         }
     }
 
-    let mut dmaps = Vec::new();
-    let mut emaps = Vec::new();
-    for &s in &shelters {
-        let (distances, edges) = raw_bfs(&world.map, s);
-        dmaps.push(distances);
-        emaps.push(edges);
-    }
+    let dmaps = shelters.iter()
+        .map(|&s| raw_bfs(&world.map, s).0)
+        .collect::<Vec<_>>();
 
-    let mut paths = Vec::new();
-    for (i, &p) in world.players.iter().enumerate() {
-        let mut v = Vec::new();
-        let mut po = p;
-        while world.map[po.1][po.0] != 'S' {
-            v.push(po);
-            po = emaps[i][&po];
-        }
-        v.push(po);
-        paths.push(v);
-    }
-
-    seek2(&dmaps, &emaps, &paths, world, &world.players)
+    seek2(&dmaps, world, &world.players)
 }
 
 fn shortest_paths_to_shelter(worlds: &[Worldn]) -> usize {
